@@ -34,11 +34,15 @@ for (const app of apps) {
   if (!relatedApps) throw new Error(`${app.path}: related apps insertion point was not found`);
   const contents = /^([ \t]*)<(?:main|div) id="contents-wrap"[^>]*>/m.exec(html);
   if (!contents) throw new Error(`${app.path}: contents-wrap insertion point was not found`);
-  const withLoader = (!topTemplate && !relatedTemplate) || html.includes("pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")
-    ? html
-    : html.replace("</head>", '    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5605897321593790" crossorigin="anonymous"></script>\n</head>');
-  if ((topTemplate || relatedTemplate) && withLoader === html && !html.includes("pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")) {
-    throw new Error(`${app.path}: head insertion point was not found`);
+  let withLoader = html;
+  const loader = /<script\b[^>]*\bsrc="https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?[^"<>]*"[^>]*><\/script>/i;
+  if ((topTemplate || relatedTemplate) && !loader.test(html.replace(/<!--[\s\S]*?-->/g, ""))) {
+    const commentedLoader = new RegExp(`<!--\\s*(${loader.source})\\s*-->`, "i");
+    withLoader = html.replace(commentedLoader, "$1");
+    if (withLoader === html) {
+      if (!html.includes("</head>")) throw new Error(`${app.path}: head insertion point was not found`);
+      withLoader = html.replace("</head>", '    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5605897321593790" crossorigin="anonymous"></script>\n</head>');
+    }
   }
 
   // Remove legacy ad markup before generating the two permanent slots.
